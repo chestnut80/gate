@@ -60,6 +60,16 @@ jobs:
           fi
           echo "检测域名已配置：${DOMAIN}"
 
+      # 历史保留状态跨运行保存：actions/cache（7 天未用自动清理，
+      # 与保留期一致；代价是缓存可能被驱逐，届时退化为无保留，不阻断）。
+      - name: Restore retained nodes
+        uses: actions/cache/restore@v4
+        with:
+          path: retained.json
+          key: gate-retained-${{ github.run_id }}
+          restore-keys: |
+            gate-retained-
+
       - name: Run pipeline
         env:
           CHECK_WORKER: "https://${{ secrets.DOMAIN }}/check?sstp=vpn:vpn@"
@@ -68,6 +78,13 @@ jobs:
           MAX_CHECK_NODES: ${{ github.event.inputs.max_nodes || '0' }}
           MIN_SUCCESS_RATIO: '0'
         run: python vpngate.py
+
+      - name: Save retained nodes
+        if: always() && hashFiles('retained.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: retained.json
+          key: gate-retained-${{ github.run_id }}
 
       - name: Ensure GitHub Pages is enabled
         env:
