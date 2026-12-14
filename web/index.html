@@ -141,6 +141,8 @@
       <button data-filter="residential">住宅</button>
       <button data-filter="datacenter">机房</button>
       <button data-filter="unknown">未识别</button>
+      <button data-sort="clean" class="active">纯净优先</button>
+      <button data-sort="latency">延迟优先</button>
       <button id="copy-all">复制全部链接</button>
       <a class="btn" href="nodes.txt" download="nodes.txt">下载 nodes.txt</a>
       <button id="refresh">刷新</button>
@@ -159,7 +161,7 @@
     (function () {
       'use strict';
 
-      var state = { data: null, filter: 'all', keyword: '', timer: null };
+      var state = { data: null, filter: 'all', keyword: '', timer: null, sort: 'clean' };
 
       function esc(value) {
         return String(value == null ? '' : value)
@@ -212,6 +214,7 @@
           ['国家/地区', s.countries != null ? s.countries : 0],
           ['住宅出口', s.residential_est != null ? s.residential_est : 0],
           ['机房出口', s.datacenter_est != null ? s.datacenter_est : 0],
+          ['干净出口', s.clean_est != null ? s.clean_est : 0],
           ['已检测', s.checked != null ? s.checked : 0],
           ['失败', s.failed != null ? s.failed : 0],
           ['耗时', (d.duration_s != null ? d.duration_s : '?') + 's']
@@ -250,6 +253,13 @@
         var total = 0;
         groups.forEach(function (g) {
           var nodes = (g.nodes || []).filter(function (n) { return nodeMatches(n, g); });
+          nodes = nodes.slice().sort(function (a, b) {
+            var ca = a.quality && a.quality.clean != null ? a.quality.clean : 50;
+            var cb = b.quality && b.quality.clean != null ? b.quality.clean : 50;
+            var la = a.latency_ms != null ? a.latency_ms : 1e9;
+            var lb = b.latency_ms != null ? b.latency_ms : 1e9;
+            return state.sort === 'clean' ? (cb - ca || la - lb) : (la - lb || cb - ca);
+          });
           if (!nodes.length) return;
           total += nodes.length;
           var name = g.name || g.code || '未知';
@@ -265,10 +275,14 @@
               : (n.residential === 'datacenter' ? '机房' : '未知');
             var latency = n.latency_ms != null ? esc(n.latency_ms) + ' ms' : '—';
             var org = n.exit && n.exit.org ? esc(n.exit.org) : '';
+            var q = n.quality;
+            var qLabel = q ? ({clean: '干净', medium: '中等', 'high-risk': '高风险'}[q.grade] || q.grade) + ' ' + q.clean : '纯净未知';
+            var qClass = q && q.grade === 'clean' ? 'res' : (q && q.grade === 'high-risk' ? 'dc' : '');
             var exitCountry = n.exit && n.exit.country ? esc(n.exit.country) : '';
             html += '<div class="node">' +
               '<span class="host">' + esc(n.host) + ':' + esc(n.port) + '</span>' +
               '<span class="pill ' + (n.residential === 'residential' ? 'res' : (n.residential === 'datacenter' ? 'dc' : '')) + '">' + kind + '</span>' +
+              '<span class="pill ' + qClass + '">' + esc(qLabel) + '</span>' +
               '<span class="muted">' + latency + '</span>' +
               (exitCountry ? '<span class="muted">出口 ' + exitCountry + '</span>' : '') +
               (org ? '<span class="muted grow">' + org + '</span>' : '<span class="grow"></span>') +
@@ -334,6 +348,17 @@
           });
           btn.classList.add('active');
           state.filter = btn.getAttribute('data-filter');
+          render();
+        });
+      });
+
+      document.querySelectorAll('.toolbar button[data-sort]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          document.querySelectorAll('.toolbar button[data-sort]').forEach(function (b) {
+            b.classList.remove('active');
+          });
+          btn.classList.add('active');
+          state.sort = btn.getAttribute('data-sort');
           render();
         });
       });
