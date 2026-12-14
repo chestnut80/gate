@@ -11,6 +11,7 @@
 - 只用 VPN Gate 的 TCP 节点（VPN Gate 的 TCP 端口即 SSTP 端口），并发检测
 - Cloudflare Worker 检测真实出口 IP、ASN、机房/住宅属性、延迟
 - 检测结果自动按国家/地区归类，住宅出口优先
+- 出口 IP 纯净度评分（clean/risk，参考 vpngate-clean-mihomo 的信号权重）：已知代理/机房降权，干净住宅优先排序，官方集群等高风险节点靠后兜底
 - 同时产出仪表盘（`index.html`）、结构化数据（`data.json`）、订阅文件（`nodes.txt`）
 - 源站失败自动回退镜像；检测整体失败时**拒绝发布**，不会用空结果覆盖你上一份订阅
 - 所有配置走环境变量 / GitHub Secret，不写死域名
@@ -74,6 +75,8 @@ on:
 | `MIN_SUCCESS_RATIO` | `0` | 成功率低于该比例时拒绝发布（0–1），`0` 表示不启用 |
 | `MAX_RESIDENTIAL_PER_COUNTRY` | `20` | 每个国家/地区写入 nodes.txt 的住宅节点上限 |
 | `MAX_DATACENTER_PER_COUNTRY` | `10` | 每个国家/地区写入 nodes.txt 的机房节点上限 |
+| `QUALITY_ENABLED` | `1` | 是否查询出口 IP 纯净度（ip-api 批量接口）；`0` 关闭 |
+| `QUALITY_TIMEOUT` | `15` | 纯净度单批查询超时（秒）；失败按未知处理，不阻断发布 |
 | `EDGE_HOSTS` / `HOSTS_ENTRY` | 内置池 | 自定义优选域名池，逗号分隔，可带端口，如 `a.com:443,b.com:8443` |
 | `OPTIMAL_API` | `https://cf.090227.xyz/ct?ips=6&port=443` | 优选 API；返回每行一个 `IP:端口` 或 IPv6，支持逗号分隔多个 |
 | `PUBLIC_DIR` | `./public` | 产物目录 |
@@ -189,3 +192,17 @@ A：主要依据 Worker 返回的出口 ASN 与 `is_datacenter` 标记（来自�
 ## Star History
 
 [![Star History Chart](https://api.star-history.com/svg?repos=hezhanleiok/gate&type=Date)](https://star-history.com/#hezhanleiok/gate&Date)
+
+## 纯净度评分（quality）
+
+`data.json` 每个成功节点新增 `quality` 字段（schema_version 2，向后兼容新增）：
+`{clean, risk, grade, proxy, hosting, mobile, isp}`，`clean = 100 - risk`，
+`clean>=80` 为 `clean`（干净）、`50-79` 为 `medium`（中等）、`<50` 为 `high-risk`（高风险）。
+
+信号权重参考 [chestnut918/vpngate-clean-mihomo](https://github.com/chestnut918/vpngate-clean-mihomo)
+的 assessQuality 思路独立实现：已知代理 +45、机房托管 +25、业务类型 +6、
+ISP/ASN 命中托管/VPN 关键词 +15、移动网络 -20、普通住宅 ISP 风险封顶 10。
+数据来自 ip-api.com 免费批量接口（单批 <=100、约 15 次/分，流水线内去重并留间隔）；
+查询失败或限速时该节点 `quality=null`（未知，排序按中性 50），绝不阻断发布。
+仪表盘默认纯净优先排序（可切换延迟优先），`nodes.txt` 备注带纯净等级。
+纯净分仅为启发式排序参考，不构成对节点安全性或匿名性的保证。

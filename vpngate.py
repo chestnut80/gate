@@ -44,7 +44,7 @@ for _stream in (sys.stdout, sys.stderr):
 # ---------------------------------------------------------------------------
 REPO_DIR = os.path.dirname(os.path.abspath(__file__))
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2  # v2: 节点新增 quality 纯净度字段（向后兼容新增）
 
 # VPN Gate 没有 HTTPS 接口，官方 API 只提供 HTTP。
 DEFAULT_VPNGATE_API = "http://www.vpngate.net/api/iphone/"
@@ -78,6 +78,15 @@ DATA_CENTER_ORG_KEYWORDS = [
     "GOOGLE", "AMAZON", "AWS", "MICROSOFT", "OVH", "HETZNER", "DIGITALOCEAN",
     "AKAMAI", "CLOUDFLARE", "FASTLY", "RACKSPACE", "EQUINIX", "LINODE", "VULTR",
     "HURRICANE", "TENCENT", "ALIBABA", "ALIYUN", "LEASEWEB",
+]
+
+# IP 纯净度（参考 vpngate-clean-mihomo 的 assessQuality 信号权重，自行实现）
+# 数据源 ip-api.com 免费批量接口：仅 http、单批 <=100、约 15 次/分。
+IP_API_BATCH_URL = "http://ip-api.com/batch"
+IP_API_FIELDS = "status,query,isp,org,as,proxy,hosting,mobile"
+QUALITY_KEYWORDS = [
+    "HOSTING", "DATACENTER", "DATA CENTER", "CLOUD", "SERVER", "VPS",
+    "VPN", "PROXY", "COLOCATION", "DEDICATED",
 ]
 
 RESIDENTIAL_ORG_KEYWORDS = [
@@ -290,6 +299,8 @@ class Config:
     max_residential_per_country: int
     max_datacenter_per_country: int
     speed_bytes: int = 262144
+    quality_enabled: bool = True
+    quality_timeout: float = 15.0
 
     @classmethod
     def load(cls) -> "Config":
@@ -325,6 +336,8 @@ class Config:
             max_residential_per_country=_env_int("MAX_RESIDENTIAL_PER_COUNTRY", 20),
             max_datacenter_per_country=_env_int("MAX_DATACENTER_PER_COUNTRY", 10),
             speed_bytes=_env_int("SPEED_BYTES", 262144, minimum=0),
+            quality_enabled=os.environ.get("QUALITY_ENABLED", "1").strip() not in ("0", "false", "False"),
+            quality_timeout=_env_float("QUALITY_TIMEOUT", 15.0, minimum=1.0),
         )
 
 
@@ -624,6 +637,7 @@ def check_one(
             "error": None,
             "worker_error": False,
             "residential": "unknown",
+            "quality": None,
         }
     )
     url = worker_base + quote(f"{node.host}:{node.port}", safe="")
@@ -719,12 +733,138 @@ def check_all(
                 "error": "整体检测超时，未完成",
                 "worker_error": False,
                 "residential": "unknown",
+                "quality": None,
             }
         )
         results.append(stub)
         timed_out += 1
     return results, timed_out
 
+
+
+# ---------------------------------------------------------------------------
+# IP 纯净度（clean / risk）
+# 信号权重参考 chestnut918/vpngate-clean-mihomo 的 assessQuality 思路，
+# 本实现为独立编写；评分仅作排序参考，不构成安全性保证。
+# ---------------------------------------------------------------------------
+def assess_quality(info: dict[str, Any] | None) -> dict[str, Any] | None:
+    """由 ip-api 单条结果计算纯净度；无数据返回 None（未知，不阻断发布）。"""
+    if not info or info.get("status") != "success":
+        return None
+    proxy = bool(info.get("proxy"))
+    hosting = bool(info.get("hosting"))
+    mobile = bool(info.get("mobile"))
+    isp = str(info.get("isp") or "")
+    org = str(info.get("org") or "")
+    asn = str(info.get("as") or "")
+    risk = 0
+    if proxy:
+        risk += 45
+    if hosting:
+        risk += 25
+    text = f"{isp} {org} {asn}".upper()
+    if "BUSINESS" in text:
+        risk += 6
+    if any(keyword in text for keyword in QUALITY_KEYWORDS):
+        risk += 15
+    if mobile:
+        risk -= 20
+    if not proxy and not hosting:
+        risk = min(risk, 10)  # 普通住宅 ISP 风险封顶
+    risk = max(0, min(100, risk))
+    clean = 100 - risk
+    grade = "clean" if clean >= 80 else ("medium" if clean >= 50 else "high-risk")
+    return {
+        "clean": clean,
+        "risk": risk,
+        "grade": grade,
+        "proxy": proxy,
+        "hosting": hosting,
+        "mobile": mobile,
+        "isp": isp,
+    }
+
+
+def fetch_quality(
+    ips: Iterable[str],
+    session: requests.Session,
+    timeout: float = 15.0,
+    cache: dict[str, dict[str, Any] | None] | None = None,
+) -> dict[str, dict[str, Any] | None]:
+    """批量查询出口 IP 纯净度（ip-api，单批 <=100）。
+
+    失败/限速时对应 IP 返回 None（未知），绝不抛错阻断发布。
+    cache 可跨调用复用（同一流水线内去重）；免费接口约 15 次/分，
+    批次间留间隔，节点量大时宁可部分未知也不打爆限速。
+    """
+    result: dict[str, dict[str, Any] | None] = dict(cache or {})
+    todo = [ip for ip in dict.fromkeys(ips) if ip and ip not in result]
+    for start in range(0, len(todo), 100):
+        batch = todo[start:start + 100]
+        if start:
+            time.sleep(4.5)  # 免费接口约 15 次/分
+        try:
+            response = session.post(
+                IP_API_BATCH_URL,
+                json=[{"query": ip, "fields": IP_API_FIELDS} for ip in batch],
+                timeout=timeout,
+            )
+            if response.status_code != 200:
+                log("QUALITY", f"ip-api 返回 HTTP {response.status_code}，本批 {len(batch)} 个按未知处理")
+                for ip in batch:
+                    result[ip] = None
+                continue
+            payload = response.json()
+            by_ip = {str(item.get("query")): item for item in payload if isinstance(item, dict)}
+            for ip in batch:
+                result[ip] = assess_quality(by_ip.get(ip))
+        except Exception as exc:  # noqa: BLE001 - 纯净度失败不影响发布
+            log("QUALITY", f"ip-api 查询失败（{type(exc).__name__}），本批 {len(batch)} 个按未知处理")
+            for ip in batch:
+                result[ip] = None
+    return result
+
+
+def attach_quality(results: list[dict[str, Any]], cfg: Config, session: requests.Session) -> None:
+    """给成功节点附加 quality；未启用/无出口 IP 时 quality=None。"""
+    for node in results:
+        node.setdefault("quality", None)
+    if not cfg.quality_enabled:
+        log("QUALITY", "纯净度查询已禁用（QUALITY_ENABLED=0）")
+        return
+    ips = [
+        str((node.get("exit") or {}).get("ip"))
+        for node in results
+        if node.get("success") and (node.get("exit") or {}).get("ip")
+    ]
+    if not ips:
+        return
+    quality = fetch_quality(ips, session, timeout=cfg.quality_timeout)
+    known = 0
+    for node in results:
+        ip = str((node.get("exit") or {}).get("ip") or "")
+        if ip and quality.get(ip):
+            node["quality"] = quality[ip]
+            known += 1
+    clean = sum(1 for n in results if (n.get("quality") or {}).get("grade") == "clean")
+    log("QUALITY", f"纯净度已知 {known}/{len(set(ips))} 个出口 IP，其中干净 {clean} 个节点")
+
+
+def clean_score(node: dict[str, Any]) -> int:
+    """排序用纯净分：未知按 50（中性），不奖不罚。"""
+    quality = node.get("quality") or {}
+    clean = quality.get("clean")
+    return int(clean) if isinstance(clean, (int, float)) else 50
+
+
+def node_sort_key(node: dict[str, Any]) -> tuple[Any, ...]:
+    """住宅优先 → 纯净分高优先 → 延迟低优先（官方集群等高风险自动靠后兜底）。"""
+    return (
+        node.get("residential") != "residential",
+        -clean_score(node),
+        node.get("latency_ms") is None,
+        node.get("latency_ms") or 0,
+    )
 
 # ---------------------------------------------------------------------------
 # 优选入口
@@ -806,9 +946,7 @@ def build_outputs(
         group["residential"] = sum(1 for n in group["nodes"] if n.get("residential") == "residential")
         group["datacenter"] = sum(1 for n in group["nodes"] if n.get("residential") == "datacenter")
         group["unknown"] = group["count"] - group["residential"] - group["datacenter"]
-        group["nodes"].sort(
-            key=lambda n: (n.get("residential") != "residential", n.get("latency_ms") is None, n.get("latency_ms") or 0)
-        )
+        group["nodes"].sort(key=node_sort_key)
 
     stats = {
         "raw_nodes": raw_count,
@@ -822,6 +960,9 @@ def build_outputs(
         "residential_est": sum(1 for n in available if n.get("residential") == "residential"),
         "datacenter_est": sum(1 for n in available if n.get("residential") == "datacenter"),
         "unknown_est": sum(1 for n in available if n.get("residential") == "unknown"),
+        "clean_est": sum(1 for n in available if (n.get("quality") or {}).get("grade") == "clean"),
+        "high_risk_est": sum(1 for n in available if (n.get("quality") or {}).get("grade") == "high-risk"),
+        "quality_known": sum(1 for n in available if n.get("quality")),
     }
     return {
         "schema_version": SCHEMA_VERSION,
@@ -846,10 +987,7 @@ def build_nodes_text(data: dict[str, Any], edge_hosts: list[str], cfg: Config) -
     )
     for code, group in ordered:
         name = COUNTRY_ZH.get(code) or group.get("name") or code
-        nodes = sorted(
-            group["nodes"],
-            key=lambda n: (n.get("residential") != "residential", n.get("latency_ms") is None, n.get("latency_ms") or 0),
-        )
+        nodes = sorted(group["nodes"], key=node_sort_key)
         residential = [n for n in nodes if n.get("residential") == "residential"]
         others = [n for n in nodes if n.get("residential") != "residential"]
         chosen = residential[: cfg.max_residential_per_country] + others[: cfg.max_datacenter_per_country]
@@ -862,9 +1000,12 @@ def build_nodes_text(data: dict[str, Any], edge_hosts: list[str], cfg: Config) -
             kind_key = node.get("residential") if node.get("residential") in counters else "unknown"
             counters[kind_key] += 1
             kind = {"residential": "住宅", "datacenter": "机房", "unknown": "未知"}[kind_key]
+            grade = (node.get("quality") or {}).get("grade")
+            grade_zh = {"clean": "干净", "medium": "中等", "high-risk": "高风险"}.get(grade, "")
+            remark = f"{name}-{kind}-{counters[kind_key]:02d}" + (f"-{grade_zh}" if grade_zh else "")
             entry = edge_hosts[index % len(edge_hosts)]
             index += 1
-            lines.append(f"{entry}#{sanitize_remark(f'{name}-{kind}-{counters[kind_key]:02d}')}${link}")
+            lines.append(f"{entry}#{sanitize_remark(remark)}${link}")
     return "\n".join(lines) + ("\n" if lines else "")
 
 
@@ -986,6 +1127,8 @@ def main() -> None:
             f"成功率 {ratio:.1%} 低于阈值 {cfg.min_success_ratio:.1%}，"
             "本次不发布（保留上一次产物）；确认无误可调低 MIN_SUCCESS_RATIO",
         )
+
+    attach_quality(results, cfg, session)
 
     worker_host = urlsplit(cfg.worker_base).netloc or "unknown"
     data = build_outputs(

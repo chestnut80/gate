@@ -299,3 +299,85 @@ def test_atomic_write_text(tmp_path):
     vpngate.atomic_write_text(str(target), "line1\nline2\n")
     assert target.read_text(encoding="utf-8") == "line1\nline2\n"
     assert list(target.parent.glob("*.tmp-*")) == []
+
+
+# --- 纯净度评分（assess_quality / fetch_quality / 排序） ---
+
+def test_assess_quality_residential_clean():
+    q = vpngate.assess_quality(
+        {"status": "success", "proxy": False, "hosting": False, "mobile": False,
+         "isp": "SoftBank Corp.", "org": "SoftBank", "as": "AS17676 SoftBank"}
+    )
+    assert q["clean"] >= 90 and q["grade"] == "clean"
+
+
+def test_assess_quality_proxy_hosting_high_risk():
+    q = vpngate.assess_quality(
+        {"status": "success", "proxy": True, "hosting": True, "mobile": False,
+         "isp": "Example Hosting", "org": "Example VPN", "as": "AS12345 Example"}
+    )
+    # 45 + 25 + 15 = 85 risk
+    assert q["risk"] == 85 and q["clean"] == 15 and q["grade"] == "high-risk"
+
+
+def test_assess_quality_mobile_bonus_and_cap():
+    q = vpngate.assess_quality(
+        {"status": "success", "proxy": False, "hosting": False, "mobile": True,
+         "isp": "Docomo", "org": "Docomo", "as": "AS9605 Docomo"}
+    )
+    assert q["risk"] == 0 and q["clean"] == 100
+    q2 = vpngate.assess_quality(
+        {"status": "success", "proxy": False, "hosting": False, "mobile": False,
+         "isp": "Business Cloud", "org": "Business Cloud", "as": "AS1 Business"}
+    )
+    assert q2["risk"] == 10  # 非代理非机房封顶
+
+
+def test_assess_quality_unknown():
+    assert vpngate.assess_quality(None) is None
+    assert vpngate.assess_quality({"status": "fail"}) is None
+
+
+class _FakeResponse:
+    status_code = 200
+
+    def __init__(self, payload):
+        self._payload = payload
+
+    def json(self):
+        return self._payload
+
+
+class _FakeSession:
+    def __init__(self, payload=None, fail=False):
+        self.payload = payload or []
+        self.fail = fail
+        self.calls = []
+
+    def post(self, url, json=None, timeout=None):
+        self.calls.append(json)
+        if self.fail:
+            raise RuntimeError("boom")
+        return _FakeResponse(self.payload)
+
+
+def test_fetch_quality_batches_and_degrades():
+    payload = [{"status": "success", "query": "1.2.3.4", "proxy": False,
+                "hosting": False, "mobile": False, "isp": "ISP", "org": "", "as": ""}]
+    session = _FakeSession(payload)
+    out = vpngate.fetch_quality(["1.2.3.4", "5.6.7.8", "1.2.3.4"], session)
+    assert out["1.2.3.4"]["grade"] == "clean"
+    assert out["5.6.7.8"] is None
+    assert len(session.calls) == 1 and len(session.calls[0]) == 2  # 去重后单批
+    out2 = vpngate.fetch_quality(["9.9.9.9"], _FakeSession(fail=True))
+    assert out2["9.9.9.9"] is None  # 失败降级未知，不抛错
+
+
+def test_node_sort_key_clean_first():
+    dirty = {"residential": "residential", "latency_ms": 10,
+             "quality": {"clean": 20, "grade": "high-risk"}}
+    clean = {"residential": "residential", "latency_ms": 900,
+             "quality": {"clean": 95, "grade": "clean"}}
+    unknown = {"residential": "residential", "latency_ms": 100, "quality": None}
+    ordered = sorted([dirty, unknown, clean], key=vpngate.node_sort_key)
+    assert ordered == [clean, unknown, dirty]
