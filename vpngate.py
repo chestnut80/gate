@@ -2,9 +2,12 @@
 """VPN Gate SSTP 节点检测流水线（模板仓库）。
 
 流程:
-  1. 抓取 VPN Gate 原始节点（官方 API，失败回退 GitHub 镜像）
-  2. 只保留带 TCP 入口的 SSTP 节点（VPN Gate 的 TCP 端口即 SSTP 端口）
-  3. 去重 → 按 Ping 预排序 →（可选）截断
+  1. 抓取 VPN Gate 原始节点（官方 API 为主源 + 7 天滚动镜像池补充稀缺国家，
+     两者都失败才回退旧镜像；官方窗口仅约 100 行，美国等国家常滑出窗口）
+  2. 只保留带 TCP 入口的 SSTP 节点（VPN Gate 的 TCP 端口即 SSTP 端口；
+     UDP 节点无法用 SSTP Worker 验证，不假装验证）
+  3. 合并历史保留（上次验证成功、7 天内）→ 去重 → 按国家配额选候选
+     （稀缺国家不被 JP/KR 挤掉）
   4. 并发调用检测 Worker
   5. 合并静态优选域名与优选 API 端点
   6. 生成 public/data.json + public/index.html + public/nodes.txt
@@ -16,6 +19,7 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import csv
 import io
 import json
@@ -52,6 +56,19 @@ DEFAULT_VPNGATE_MIRROR = (
     "https://raw.githubusercontent.com/fdciabdul/Vpngate-Scraper-API/main/json/data.json"
 )
 DEFAULT_OPTIMAL_API = ""
+
+# 7 天滚动镜像池（GeorgeXie2333/vpngate-list-mirror）：每小时官方快照保留 7 天。
+# 索引 -> 固定 commit -> jsDelivr，servers.json 与每个 config 都做大小/SHA-256 校验。
+# 镜像元数据只用于选候选，绝不作安全依据：入选节点仍走本地 TCP 解析 +
+# Worker SSTP 实测 + 纯净度评分，与官方节点同一套门。
+DEFAULT_ROLLING_INDEX = (
+    "https://raw.githubusercontent.com/GeorgeXie2333/vpngate-list-mirror/main/pool/latest.json"
+)
+ROLLING_CDN = "https://cdn.jsdelivr.net/gh/GeorgeXie2333/vpngate-list-mirror@%s/%s"
+ROLLING_PER_COUNTRY = 40
+ROLLING_US_CAP = 80
+ROLLING_MAX_ADD = 300
+RETENTION_TTL_DAYS = 7
 
 # 占位符检测：命中任意一个就认为用户还没配置
 PLACEHOLDER_MARKERS = ("你的", "YOUR_", "YOUR-", "example.com", "yourdomain")
@@ -301,6 +318,11 @@ class Config:
     speed_bytes: int = 262144
     quality_enabled: bool = True
     quality_timeout: float = 15.0
+    rolling_enabled: bool = True
+    rolling_index: str = DEFAULT_ROLLING_INDEX
+    candidate_per_country: int = 60
+    candidate_us_cap: int = 120
+    retained_file: str = ""
 
     @classmethod
     def load(cls) -> "Config":
@@ -338,6 +360,11 @@ class Config:
             speed_bytes=_env_int("SPEED_BYTES", 262144, minimum=0),
             quality_enabled=os.environ.get("QUALITY_ENABLED", "1").strip() not in ("0", "false", "False"),
             quality_timeout=_env_float("QUALITY_TIMEOUT", 15.0, minimum=1.0),
+            rolling_enabled=os.environ.get("ROLLING_MIRROR_ENABLED", "1").strip() not in ("0", "false", "False"),
+            rolling_index=os.environ.get("ROLLING_MIRROR_INDEX", DEFAULT_ROLLING_INDEX),
+            candidate_per_country=_env_int("CANDIDATE_PER_COUNTRY", 60, minimum=1),
+            candidate_us_cap=_env_int("CANDIDATE_US_CAP", 120, minimum=1),
+            retained_file=os.environ.get("RETAINED_FILE", os.path.join(REPO_DIR, "retained.json")),
         )
 
 
@@ -369,30 +396,161 @@ def make_session(pool_size: int = 32, retries: int = 2) -> requests.Session:
 # ---------------------------------------------------------------------------
 # 数据抓取与解析
 # ---------------------------------------------------------------------------
+def _sha256_hex(raw: bytes) -> str:
+    return hashlib.sha256(raw).hexdigest()
+
+
+def _parse_ts(raw: Any) -> datetime | None:
+    try:
+        return datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+
+
+def select_rolling_candidates(
+    servers: list[dict[str, Any]], existing: set[str], now: datetime
+) -> list[dict[str, Any]]:
+    """滚动池候选选择：按国家配额（US 80 / 其他 40 / 总 300），
+    近期验证成功与仍在最新窗口者优先。元数据仅用于选择。"""
+    by_country: dict[str, list[tuple[int, dict[str, Any]]]] = {}
+    for server in servers:
+        if not isinstance(server, dict):
+            continue
+        cc = str(server.get("country_code") or "").strip().upper()
+        host = str(server.get("hostname") or "").strip().lower()
+        ip = str(server.get("ip") or "").strip()
+        cfg = server.get("config") or {}
+        if not cc or not host or not ip or not cfg.get("path"):
+            continue
+        last_seen = _parse_ts(server.get("last_seen_at"))
+        if last_seen is None or (now - last_seen).days > RETENTION_TTL_DAYS:
+            continue
+        score = int(last_seen.timestamp())
+        if server.get("present_in_latest_source"):
+            score += 1 << 40
+        probe = server.get("vpn_probe") or {}
+        ok_at = _parse_ts(probe.get("last_success_at"))
+        if ok_at is not None:
+            age_h = (now - ok_at).total_seconds() / 3600
+            if age_h < 12:
+                score += 1 << 42
+            elif age_h < 48:
+                score += 1 << 41
+        by_country.setdefault(cc, []).append((score, server))
+    out: list[dict[str, Any]] = []
+    for cc in sorted(by_country, key=lambda c: (c != "US", c)):
+        cap = ROLLING_US_CAP if cc == "US" else ROLLING_PER_COUNTRY
+        added = 0
+        for _, server in sorted(by_country[cc], key=lambda e: -e[0]):
+            if added >= cap or len(out) >= ROLLING_MAX_ADD:
+                break
+            key = f"{str(server.get('hostname')).strip().lower()}|{str(server.get('ip')).strip()}"
+            if key in existing:
+                continue
+            out.append(server)
+            added += 1
+    return out
+
+
+def fetch_rolling_rows(
+    cfg: Config, session: requests.Session, existing: set[str]
+) -> tuple[list[dict[str, Any]], int]:
+    """拉滚动池并返回候选行（config_b64 待本地 TCP 解析）；失败抛错由调用方降级。"""
+    resp = session.get(cfg.rolling_index, timeout=cfg.http_timeout)
+    resp.raise_for_status()
+    index = resp.json()
+    commit = str(index.get("data_commit") or "")
+    meta = (index.get("files") or {}).get("pool/servers.json") or {}
+    if index.get("schema_version") != 1 or len(commit) != 40 or not meta:
+        raise RuntimeError("滚动池索引 schema/commit 不支持")
+    resp = session.get(ROLLING_CDN % (commit, "pool/servers.json"), timeout=cfg.http_timeout)
+    resp.raise_for_status()
+    raw = resp.content
+    if len(raw) != int(meta.get("bytes") or -1) or _sha256_hex(raw) != str(meta.get("sha256") or "").lower():
+        raise RuntimeError("滚动池 servers.json 校验失败（大小/哈希不符）")
+    pool = json.loads(raw.decode("utf-8"))
+    servers = pool.get("servers") or []
+    candidates = select_rolling_candidates(servers, existing, datetime.now(timezone.utc))
+
+    def fetch_config(server: dict[str, Any]) -> dict[str, Any] | None:
+        cfg_meta = server.get("config") or {}
+        try:
+            r = session.get(ROLLING_CDN % (commit, cfg_meta["path"]), timeout=cfg.http_timeout)
+            r.raise_for_status()
+            if cfg_meta.get("sha256") and _sha256_hex(r.content) != str(cfg_meta["sha256"]).lower():
+                return None
+            config_b64 = str(r.json().get("openvpn_config_base64") or "").strip()
+        except Exception:  # noqa: BLE001 - 单个 config 失败跳过
+            return None
+        if not config_b64:
+            return None
+        return {
+            "host": str(server.get("hostname") or "").strip(),
+            "ip": str(server.get("ip") or "").strip(),
+            "country_long": str(server.get("country_name") or "").strip(),
+            "country_short": str(server.get("country_code") or "").strip().upper(),
+            "config_b64": config_b64,
+            "ping": None,
+            "score": server.get("score") if isinstance(server.get("score"), int) else None,
+            "source": "mirror",
+        }
+
+    rows: list[dict[str, Any]] = []
+    with ThreadPoolExecutor(max_workers=8) as pool_exec:
+        for row in pool_exec.map(fetch_config, candidates):
+            if row:
+                rows.append(row)
+    return rows, int(pool.get("server_count") or len(servers))
+
+
 def fetch_vpngate(cfg: Config, session: requests.Session) -> tuple[list[dict[str, Any]], str]:
+    """官方为主源，滚动池补充，旧镜像仅作双失败回退；任一补充源失败不阻断。"""
+    rows: list[dict[str, Any]] = []
+    sources: list[str] = []
     try:
         log("VPN GATE", f"获取官方 API: {cfg.vpngate_api}")
         resp = session.get(cfg.vpngate_api, timeout=cfg.http_timeout)
         resp.raise_for_status()
-        rows = parse_csv(resp.text)
-        if rows:
-            log("VPN GATE", f"主源(官方 API) 获取到 {len(rows)} 个原始节点")
-            return rows, "vpngate.net/api/iphone"
-        raise RuntimeError("官方 API 返回 0 行数据")
-    except Exception as exc:  # noqa: BLE001 - 需要降级到镜像
+        official = parse_csv(resp.text)
+        if not official:
+            raise RuntimeError("官方 API 返回 0 行数据")
+        for row in official:
+            row.setdefault("source", "official")
+        rows.extend(official)
+        sources.append("vpngate.net/api/iphone")
+        log("VPN GATE", f"主源(官方 API) 获取到 {len(official)} 个原始节点")
+    except Exception as exc:  # noqa: BLE001
         log("VPN GATE", f"官方 API 获取失败: {exc}")
+
+    if cfg.rolling_enabled:
+        existing = {
+            f"{str(r.get('host') or '').strip().lower()}|{str(r.get('ip') or '').strip()}"
+            for r in rows
+        }
+        try:
+            rolling, pool_total = fetch_rolling_rows(cfg, session, existing)
+            rows.extend(rolling)
+            sources.append("vpngate-list-mirror(7d)")
+            log("VPN GATE", f"滚动镜像池全池 {pool_total} 个，合并候选 {len(rolling)} 个")
+        except Exception as exc:  # noqa: BLE001 - 补充源失败降级
+            log("VPN GATE", f"滚动镜像池获取失败（仅用已有来源）: {exc}")
+
+    if rows:
+        return rows, "+".join(sources)
 
     try:
         log("VPN GATE", f"回退镜像: {cfg.vpngate_mirror}")
         resp = session.get(cfg.vpngate_mirror, timeout=cfg.http_timeout)
         resp.raise_for_status()
-        rows = parse_mirror_json(resp.json())
-        if rows:
-            log("VPN GATE", f"回退源(镜像) 获取到 {len(rows)} 个原始节点")
-            return rows, "github-mirror"
+        fallback = parse_mirror_json(resp.json())
+        if fallback:
+            for row in fallback:
+                row.setdefault("source", "fallback-mirror")
+            log("VPN GATE", f"回退源(镜像) 获取到 {len(fallback)} 个原始节点")
+            return fallback, "github-mirror"
     except Exception as exc:  # noqa: BLE001
         log("VPN GATE", f"回退镜像也失败: {exc}")
-    die("VPN GATE", "官方 API 与回退镜像均不可用，数据源完全失败")
+    die("VPN GATE", "官方 API、滚动池与回退镜像均不可用，数据源完全失败")
 
 
 def parse_csv(text: str) -> list[dict[str, Any]]:
@@ -522,6 +680,7 @@ class Node:
     country_code: str
     ping: int | None = None
     score: int | None = None
+    source: str = "official"
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -532,6 +691,7 @@ class Node:
             "country_code": self.country_code,
             "ping": self.ping,
             "score": self.score,
+            "source": self.source,
         }
 
 
@@ -570,6 +730,7 @@ def to_sstp_nodes(rows: Iterable[dict[str, Any]]) -> list[Node]:
                 country_code=(row.get("country_short") or "").strip().upper(),
                 ping=row.get("ping"),
                 score=row.get("score"),
+                source=str(row.get("source") or "official"),
             )
         )
     return nodes
@@ -593,6 +754,117 @@ def prioritize(nodes: list[Node]) -> list[Node]:
         nodes,
         key=lambda n: (n.ping is None, n.ping or 0, -(n.score or 0), n.host),
     )
+
+
+def select_candidates(
+    nodes: list[Node], max_total: int, per_country_cap: int, us_cap: int
+) -> list[Node]:
+    """按国家配额选检测候选：JP/KR 等大国封顶，US 配额更高，
+    稀缺国家（候选数 <= 配额）全保留；全局上限时稀缺国家优先、
+    其余轮转，避免全局 Ping 排序把稀缺国家挤掉。"""
+    by_country: dict[str, list[Node]] = {}
+    for node in nodes:
+        by_country.setdefault(node.country_code or "??", []).append(node)
+    capped: dict[str, list[Node]] = {}
+    for cc, group in by_country.items():
+        cap = us_cap if cc == "US" else per_country_cap
+        capped[cc] = prioritize(group)[:cap]
+    # 稀缺国家（未被配额截断）优先，其次 US，再按候选数升序
+    order = sorted(
+        capped,
+        key=lambda cc: (len(by_country[cc]) > len(capped[cc]), cc != "US", len(capped[cc]), cc),
+    )
+    if max_total <= 0:
+        return [node for cc in order for node in capped[cc]]
+    selected: list[Node] = []
+    depth = 0
+    while len(selected) < max_total:
+        progressed = False
+        for cc in order:
+            if depth < len(capped[cc]) and len(selected) < max_total:
+                selected.append(capped[cc][depth])
+                progressed = True
+        if not progressed:
+            break
+        depth += 1
+    return selected
+
+
+def country_counts(nodes: Iterable[Node]) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for node in nodes:
+        cc = node.country_code or "??"
+        counts[cc] = counts.get(cc, 0) + 1
+    return counts
+
+
+# ---------------------------------------------------------------------------
+# 历史保留：上次验证成功的节点跨运行保留 7 天，每轮重新实测，
+# 未通过当轮实测的节点绝不发布。状态文件默认 retained.json，
+# workflow 用 actions/cache 跨运行保存（见 check.yml；缓存 7 天未用
+# 会被 GitHub 清理，与保留期一致；也可改提交进仓库，代价是每轮提交噪声）。
+# ---------------------------------------------------------------------------
+def load_retained(path: str, now: datetime) -> list[Node]:
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            data = json.load(handle)
+    except Exception:  # noqa: BLE001 - 无状态文件即无保留
+        return []
+    nodes: list[Node] = []
+    for item in data.get("nodes") or []:
+        if not isinstance(item, dict):
+            continue
+        verified = _parse_ts(item.get("last_verified_at"))
+        host = str(item.get("host") or "").strip().lower()
+        port = item.get("port")
+        if verified is None or (now - verified).days > RETENTION_TTL_DAYS:
+            continue
+        if not host or not isinstance(port, int) or not 1 <= port <= 65535:
+            continue
+        nodes.append(Node(
+            host=host, port=port, ip=str(item.get("ip") or ""),
+            country=str(item.get("country") or ""),
+            country_code=str(item.get("country_code") or "").upper(),
+            source="history",
+        ))
+    return nodes
+
+
+def save_retained(
+    path: str, previous: list[Node], results: list[dict[str, Any]], now: datetime
+) -> None:
+    """成功节点刷新 last_verified；本轮失败但未过期的保留待下轮重测。"""
+    entries: dict[tuple[str, int], dict[str, Any]] = {}
+    # previous 无时间戳字段，过期判断已在 load 时完成；失败保留需原时间戳，
+    # 故从文件重读原始条目。
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            for item in (json.load(handle).get("nodes") or []):
+                if isinstance(item, dict) and item.get("host") and isinstance(item.get("port"), int):
+                    verified = _parse_ts(item.get("last_verified_at"))
+                    if verified is not None and (now - verified).days <= RETENTION_TTL_DAYS:
+                        entries[(str(item["host"]).lower(), item["port"])] = item
+    except Exception:  # noqa: BLE001
+        pass
+    stamp = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+    for result in results:
+        if result.get("success"):
+            entries[(str(result["host"]).lower(), int(result["port"]))] = {
+                "host": result["host"], "port": result["port"],
+                "ip": result.get("ip") or "", "country": result.get("country") or "",
+                "country_code": result.get("country_code") or "",
+                "last_verified_at": stamp,
+            }
+    # 上限保护：稀缺国家优先保留（按国家计数升序截断到 600）
+    items = list(entries.values())
+    if len(items) > 600:
+        counts: dict[str, int] = {}
+        for item in items:
+            counts[item.get("country_code") or "??"] = counts.get(item.get("country_code") or "??", 0) + 1
+        items.sort(key=lambda i: (counts.get(i.get("country_code") or "??", 0),
+                                  i.get("country_code") != "US"))
+        items = items[:600]
+    atomic_write_text(path, json.dumps({"nodes": items}, ensure_ascii=False))
 
 
 # ---------------------------------------------------------------------------
@@ -928,6 +1200,8 @@ def build_outputs(
     worker_host: str,
     duration_s: float,
     timed_out: int,
+    raw_by_country: dict[str, int] | None = None,
+    candidate_by_country: dict[str, int] | None = None,
 ) -> dict[str, Any]:
     available = [r for r in results if r.get("success")]
     countries: dict[str, dict[str, Any]] = {}
@@ -963,6 +1237,19 @@ def build_outputs(
         "clean_est": sum(1 for n in available if (n.get("quality") or {}).get("grade") == "clean"),
         "high_risk_est": sum(1 for n in available if (n.get("quality") or {}).get("grade") == "high-risk"),
         "quality_known": sum(1 for n in available if n.get("quality")),
+        "by_country": {
+            cc: {
+                "raw": (raw_by_country or {}).get(cc, 0),
+                "candidate": (candidate_by_country or {}).get(cc, 0),
+                "verified": sum(1 for n in available if (n.get("country_code") or "??") == cc),
+            }
+            for cc in sorted(set(raw_by_country or {}) | set(candidate_by_country or {})
+                             | {(n.get("country_code") or "??") for n in available})
+        },
+        "by_source": {
+            src: sum(1 for n in available if (n.get("source") or "official") == src)
+            for src in sorted({(n.get("source") or "official") for n in available})
+        },
     }
     return {
         "schema_version": SCHEMA_VERSION,
@@ -1068,6 +1355,12 @@ def write_step_summary(data: dict[str, Any], nodes_count: int, cfg: Config) -> N
         rows.append("\n**节点最多的 5 个国家/地区**\n\n| 国家/地区 | 数量 | 住宅 |\n| :--- | ---: | ---: |\n")
         for group in top:
             rows.append(f"| {group['name']}（{group['code']}）| {group['count']} | {group['residential']} |\n")
+    by_country = stats.get("by_country") or {}
+    if by_country:
+        rows.append("\n**各国家 原始 → 候选 → 验证成功**\n\n| 国家 | 原始 | 候选 | 成功 |\n| :--- | ---: | ---: | ---: |\n")
+        for cc in sorted(by_country, key=lambda c: (c != "US", -by_country[c]["candidate"])):
+            entry = by_country[cc]
+            rows.append(f"| {cc} | {entry['raw']} | {entry['candidate']} | {entry['verified']} |\n")
     rows.append(f"\n订阅地址：`{cfg.nodes_url}`\n")
     with open(summary_path, "a", encoding="utf-8") as handle:
         handle.write("".join(rows))
@@ -1097,11 +1390,21 @@ def main() -> None:
     if sstp_count == 0:
         die("VPN GATE", f"从 {raw_count} 个原始节点中没有解析出任何 SSTP(TCP) 节点")
 
-    unique_nodes = prioritize(dedupe_nodes(sstp_nodes))
-    if cfg.max_check_nodes > 0:
-        unique_nodes = unique_nodes[: cfg.max_check_nodes]
-
-    log("VPN GATE", f"原始节点 {raw_count}, SSTP {sstp_count}, 去重后 {len(unique_nodes)}")
+    retained = load_retained(cfg.retained_file, datetime.now(timezone.utc)) if cfg.retained_file else []
+    if retained:
+        log("VPN GATE", f"历史保留 {len(retained)} 个（7 天内验证成功，本轮重测）")
+    deduped = dedupe_nodes([*sstp_nodes, *retained])
+    unique_nodes = select_candidates(
+        deduped, cfg.max_check_nodes, cfg.candidate_per_country, cfg.candidate_us_cap
+    )
+    raw_by_country: dict[str, int] = {}
+    for row in rows:
+        cc = str(row.get("country_short") or "").strip().upper() or "??"
+        raw_by_country[cc] = raw_by_country.get(cc, 0) + 1
+    candidate_by_country = country_counts(unique_nodes)
+    log("VPN GATE", f"原始节点 {raw_count}, SSTP {sstp_count}, 去重后 {len(deduped)}, 候选 {len(unique_nodes)}")
+    for cc in sorted(candidate_by_country, key=lambda c: (c != "US", -candidate_by_country[c])):
+        log("VPN GATE", f"  {cc}: 原始 {raw_by_country.get(cc, 0)} → 候选 {candidate_by_country[cc]}")
     log("CLOUDFLARE WORKER", f"提交检测: {len(unique_nodes)}")
 
     check_started = time.time()
@@ -1128,6 +1431,11 @@ def main() -> None:
             "本次不发布（保留上一次产物）；确认无误可调低 MIN_SUCCESS_RATIO",
         )
 
+    if cfg.retained_file:
+        try:
+            save_retained(cfg.retained_file, retained, results, datetime.now(timezone.utc))
+        except Exception as exc:  # noqa: BLE001 - 保留失败不阻断发布
+            log("VPN GATE", f"历史保留保存失败（不阻断发布）: {exc}")
     attach_quality(results, cfg, session)
 
     worker_host = urlsplit(cfg.worker_base).netloc or "unknown"
@@ -1139,6 +1447,8 @@ def main() -> None:
         worker_host=worker_host,
         duration_s=time.time() - started,
         timed_out=timed_out,
+        raw_by_country=raw_by_country,
+        candidate_by_country=candidate_by_country,
     )
 
     edge_hosts = get_combined_edge_hosts(cfg, session)
