@@ -381,3 +381,80 @@ def test_node_sort_key_clean_first():
     unknown = {"residential": "residential", "latency_ms": 100, "quality": None}
     ordered = sorted([dirty, unknown, clean], key=vpngate.node_sort_key)
     assert ordered == [clean, unknown, dirty]
+
+
+# --- 节点获取优化：滚动池选择 / 国家配额 / 历史保留 ---
+
+def _rolling_server(cc, host, days_ago=0, probe_hours=None, present=False):
+    from datetime import datetime, timedelta, timezone
+    now = datetime.now(timezone.utc)
+    server = {
+        "hostname": host, "ip": "1.2.3.4", "country_code": cc,
+        "country_name": cc, "score": 1,
+        "last_seen_at": (now - timedelta(days=days_ago)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "present_in_latest_source": present,
+        "config": {"path": f"pool/configs/{host}.json"},
+        "vpn_probe": {},
+    }
+    if probe_hours is not None:
+        server["vpn_probe"] = {
+            "last_success_at": (now - timedelta(hours=probe_hours)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        }
+    return server
+
+
+def test_select_rolling_candidates_caps_and_expiry():
+    from datetime import datetime, timezone
+    servers = [_rolling_server("JP", f"jp{i}") for i in range(60)]
+    servers += [_rolling_server("US", f"us{i}") for i in range(100)]
+    servers += [_rolling_server("US", "us-old", days_ago=9)]
+    out = vpngate.select_rolling_candidates(servers, set(), datetime.now(timezone.utc))
+    assert sum(1 for s in out if s["country_code"] == "JP") == 40
+    assert sum(1 for s in out if s["country_code"] == "US") == 80
+    assert all(s["hostname"] != "us-old" for s in out)
+
+
+def test_select_rolling_candidates_skips_existing_and_prefers_verified():
+    from datetime import datetime, timezone
+    servers = [_rolling_server("US", "us-a"), _rolling_server("US", "us-b", probe_hours=1)]
+    out = vpngate.select_rolling_candidates(servers, {"us-a|1.2.3.4"}, datetime.now(timezone.utc))
+    assert [s["hostname"] for s in out] == ["us-b"]
+
+
+def test_select_candidates_country_quota_scarce_first():
+    nodes = [Node(f"jp{i}.opengw.net", 443, "1.1.1.1", "Japan", "JP", ping=i) for i in range(200)]
+    nodes += [Node(f"us{i}.opengw.net", 443, "2.2.2.2", "United States", "US", ping=500) for i in range(5)]
+    selected = vpngate.select_candidates(nodes, max_total=10, per_country_cap=60, us_cap=120)
+    assert sum(1 for n in selected if n.country_code == "US") == 5  # 稀缺全保留
+    assert len(selected) == 10
+    uncapped = vpngate.select_candidates(nodes, max_total=0, per_country_cap=60, us_cap=120)
+    assert sum(1 for n in uncapped if n.country_code == "JP") == 60
+    assert sum(1 for n in uncapped if n.country_code == "US") == 5
+
+
+def test_retained_roundtrip_and_expiry(tmp_path):
+    import json
+    from datetime import datetime, timedelta, timezone
+    now = datetime.now(timezone.utc)
+    path = str(tmp_path / "retained.json")
+    results = [{"host": "us1.opengw.net", "port": 443, "ip": "2.2.2.2",
+                "country": "United States", "country_code": "US", "success": True}]
+    vpngate.save_retained(path, [], results, now)
+    loaded = vpngate.load_retained(path, now)
+    assert len(loaded) == 1 and loaded[0].source == "history"
+    assert vpngate.load_retained(path, now + timedelta(days=8)) == []
+    # 本轮失败但未过期：保留待重测
+    vpngate.save_retained(path, loaded, [{**results[0], "success": False}], now)
+    assert len(vpngate.load_retained(path, now)) == 1
+    assert json.loads(open(path).read())["nodes"][0]["country_code"] == "US"
+
+
+def test_build_outputs_by_country_stats():
+    results = [{"host": "a.opengw.net", "port": 443, "success": True, "country": "United States",
+                "country_code": "US", "residential": "residential", "latency_ms": 40,
+                "worker_error": False, "source": "mirror", "quality": None}]
+    data = vpngate.build_outputs(results, 100, 80, "official+mirror", "w.example.com", 1.0, 0,
+                                 raw_by_country={"US": 162, "JP": 46},
+                                 candidate_by_country={"US": 80, "JP": 40})
+    assert data["stats"]["by_country"]["US"] == {"raw": 162, "candidate": 80, "verified": 1}
+    assert data["stats"]["by_source"] == {"mirror": 1}

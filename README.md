@@ -13,6 +13,7 @@
 - 检测结果自动按国家/地区归类，住宅出口优先
 - 出口 IP 纯净度评分（clean/risk，参考 vpngate-clean-mihomo 的信号权重）：已知代理/机房降权，干净住宅优先排序，官方集群等高风险节点靠后兜底
 - 同时产出仪表盘（`index.html`）、结构化数据（`data.json`）、订阅文件（`nodes.txt`）
+- 多源节点获取：官方 API（约 100 行滚动窗口）为主源 + [vpngate-list-mirror](https://github.com/GeorgeXie2333/vpngate-list-mirror) 7 天滚动池补充（美国等稀缺国家不再滑出窗口即消失，固定 commit + SHA-256 校验，元数据只选候选不作安全依据）；按国家配额选候选，稀缺国家优先；上次验证成功节点跨运行保留 7 天并每轮重测（actions/cache 保存状态）
 - 源站失败自动回退镜像；检测整体失败时**拒绝发布**，不会用空结果覆盖你上一份订阅
 - 所有配置走环境变量 / GitHub Secret，不写死域名
 
@@ -21,9 +22,9 @@
 ```
 GitHub Actions (手动或 cron)
         │
-        ├─ 抓取 VPN Gate API（失败回退 GitHub 镜像）
+        ├─ 抓取官方 API + 7 天滚动镜像池（双失败回退旧镜像）
         ├─ 解析 OpenVPN 配置 → 只保留 proto tcp → 得到 SSTP 候选
-        ├─ 去重 + 按 Ping 预排序 +（可选）截断
+        ├─ 合并历史保留 → 去重 → 按国家配额选候选（稀缺国家优先）
         ├─ 并发请求 Cloudflare Worker: /check?sstp=vpn:vpn@host:port
         ├─ 合并静态优选域名 + 优选 API 端点
         └─ 生成 public/{data.json,index.html,nodes.txt}
@@ -71,7 +72,10 @@ on:
 | `CHECK_CONCURRENCY` | `32` | 并发检测数，建议 16–32 |
 | `CHECK_TIMEOUT` | `25` | 单节点检测超时（秒）。检测 Worker 通常十余秒内返回，不建议设太大 |
 | `CHECK_DEADLINE` | `1200` | 整轮检测的总截止时间（秒），超时未完成的节点按失败处理 |
-| `MAX_CHECK_NODES` | `0` | 最多检测多少个节点，`0` 表示全部；按 Ping 从低到高取 |
+| `MAX_CHECK_NODES` | `0` | 最多检测多少个节点，`0` 表示全部（仍受国家配额）；截断时稀缺国家优先轮转 |
+| `ROLLING_MIRROR_ENABLED` | `1` | 是否合并 7 天滚动镜像池；`0` 关闭（美国节点将回到官方窗口水平） |
+| `CANDIDATE_PER_COUNTRY` / `CANDIDATE_US_CAP` | `60` / `120` | 每国检测候选上限 / 美国上限 |
+| `RETAINED_FILE` | `./retained.json` | 历史保留状态文件；工作流用 actions/cache 跨运行保存 |
 | `MIN_SUCCESS_RATIO` | `0` | 成功率低于该比例时拒绝发布（0–1），`0` 表示不启用 |
 | `MAX_RESIDENTIAL_PER_COUNTRY` | `20` | 每个国家/地区写入 nodes.txt 的住宅节点上限 |
 | `MAX_DATACENTER_PER_COUNTRY` | `10` | 每个国家/地区写入 nodes.txt 的机房节点上限 |
