@@ -19,8 +19,8 @@
 from __future__ import annotations
 
 import base64
-import hashlib
 import csv
+import hashlib
 import io
 import json
 import os
@@ -973,21 +973,48 @@ def _is_retryable_failure(result):
 
 def check_one(node, session, worker_base, timeout, speed_bytes=0, retries=0, retry_delay=1.5, stop_event=None):
     if stop_event is not None and stop_event.is_set():
-        stub = node.to_dict(); stub.update({"protocol":"sstp","link":f"sstp://vpn:vpn@{node.host}:{node.port}","status":"failed","success":False,"checked_at":datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),"exit":None,"latency_ms":None,"throughput_bps":None,"colo":None,"error":"Worker 限流保护，已跳过剩余检测","worker_error":True,"rate_limited":True,"residential":"unknown","quality":None,"attempts":0}); return stub
+        stub = node.to_dict()
+        stub.update(
+            {
+                "protocol": "sstp",
+                "link": f"sstp://vpn:vpn@{node.host}:{node.port}",
+                "status": "failed",
+                "success": False,
+                "checked_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
+                "exit": None,
+                "latency_ms": None,
+                "throughput_bps": None,
+                "colo": None,
+                "error": "Worker 限流保护，已跳过剩余检测",
+                "worker_error": True,
+                "rate_limited": True,
+                "residential": "unknown",
+                "quality": None,
+                "attempts": 0,
+            }
+        )
+        return stub
     attempts = 1
     result = _check_once(node, session, worker_base, timeout, speed_bytes)
     if result.get("rate_limited") and stop_event is not None:
-        stop_event.set(); result["attempts"] = attempts; return result
+        stop_event.set()
+        result["attempts"] = attempts
+        return result
     for _ in range(max(0, retries)):
-        if result.get("success") or not _is_retryable_failure(result): break
-        if stop_event is not None and stop_event.is_set(): break
-        if retry_delay > 0: time.sleep(retry_delay)
+        if result.get("success") or not _is_retryable_failure(result):
+            break
+        if stop_event is not None and stop_event.is_set():
+            break
+        if retry_delay > 0:
+            time.sleep(retry_delay)
         attempts += 1
         result = _check_once(node, session, worker_base, timeout, speed_bytes)
         if result.get("rate_limited") and stop_event is not None:
-            stop_event.set(); break
+            stop_event.set()
+            break
     result["attempts"] = attempts
     return result
+
 
 def check_all(
     nodes: list[Node],
