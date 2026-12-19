@@ -458,3 +458,8 @@ def test_build_outputs_by_country_stats():
                                  candidate_by_country={"US": 80, "JP": 40})
     assert data["stats"]["by_country"]["US"] == {"raw": 162, "candidate": 80, "verified": 1}
     assert data["stats"]["by_source"] == {"mirror": 1}
+
+def test_retryable_and_429_circuit():
+    assert vpngate._is_retryable_failure({"success": False, "error": "timeout"})
+    assert not vpngate._is_retryable_failure({"success": False, "error": "HTTP 404"})
+    assert not vpngate._is_retryable_failure({"success": False, "rate_limited": True, "error": "HTTP 429"})
