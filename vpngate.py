@@ -19,13 +19,14 @@
 from __future__ import annotations
 
 import base64
-import hashlib
 import csv
+import hashlib
 import io
 import json
 import os
 import re
 import sys
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
@@ -90,6 +91,8 @@ DEFAULT_EDGE_HOSTS = [
     "ctsg.cfyx.aliyun.20237737.xyz:443",
     "china-unicom.cname.cloudflare.468123.xyz:443",
 ]
+
+NON_RETRYABLE_ERROR_MARKERS = ("http 400","http 401","http 403","http 404","http 429","too many requests","quota","refused","econnrefused","nxdomain","enotfound","no such host","invalid","unauthorized","auth failed")
 
 DATA_CENTER_ORG_KEYWORDS = [
     "GOOGLE", "AMAZON", "AWS", "MICROSOFT", "OVH", "HETZNER", "DIGITALOCEAN",
@@ -323,6 +326,7 @@ class Config:
     candidate_per_country: int = 60
     candidate_us_cap: int = 120
     retained_file: str = ""
+    check_retries: int = 1
 
     @classmethod
     def load(cls) -> "Config":
@@ -365,6 +369,7 @@ class Config:
             candidate_per_country=_env_int("CANDIDATE_PER_COUNTRY", 60, minimum=1),
             candidate_us_cap=_env_int("CANDIDATE_US_CAP", 120, minimum=1),
             retained_file=os.environ.get("RETAINED_FILE", os.path.join(REPO_DIR, "retained.json")),
+            check_retries=_env_int("CHECK_RETRIES", 1, minimum=0),
         )
 
 
@@ -887,7 +892,7 @@ def classify_network(org: str | None, is_datacenter: bool | None) -> str:
 # ---------------------------------------------------------------------------
 # 检测
 # ---------------------------------------------------------------------------
-def check_one(
+def _check_once(
     node: Node,
     session: requests.Session,
     worker_base: str,
@@ -908,6 +913,7 @@ def check_one(
             "colo": None,
             "error": None,
             "worker_error": False,
+            "rate_limited": False,
             "residential": "unknown",
             "quality": None,
         }
@@ -920,6 +926,8 @@ def check_one(
         if response.status_code != 200:
             result["error"] = f"HTTP {response.status_code}"
             result["worker_error"] = True
+            if response.status_code == 429:
+                result["rate_limited"] = True
             return result
 
         payload = response.json()
@@ -957,6 +965,57 @@ def check_one(
         return result
 
 
+def _is_retryable_failure(result):
+    if result.get("success") or result.get("rate_limited"):
+        return False
+    err = str(result.get("error") or "").lower()
+    return not err or not any(m in err for m in NON_RETRYABLE_ERROR_MARKERS)
+
+def check_one(node, session, worker_base, timeout, speed_bytes=0, retries=0, retry_delay=1.5, stop_event=None):
+    if stop_event is not None and stop_event.is_set():
+        stub = node.to_dict()
+        stub.update(
+            {
+                "protocol": "sstp",
+                "link": f"sstp://vpn:vpn@{node.host}:{node.port}",
+                "status": "failed",
+                "success": False,
+                "checked_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
+                "exit": None,
+                "latency_ms": None,
+                "throughput_bps": None,
+                "colo": None,
+                "error": "Worker 限流保护，已跳过剩余检测",
+                "worker_error": True,
+                "rate_limited": True,
+                "residential": "unknown",
+                "quality": None,
+                "attempts": 0,
+            }
+        )
+        return stub
+    attempts = 1
+    result = _check_once(node, session, worker_base, timeout, speed_bytes)
+    if result.get("rate_limited") and stop_event is not None:
+        stop_event.set()
+        result["attempts"] = attempts
+        return result
+    for _ in range(max(0, retries)):
+        if result.get("success") or not _is_retryable_failure(result):
+            break
+        if stop_event is not None and stop_event.is_set():
+            break
+        if retry_delay > 0:
+            time.sleep(retry_delay)
+        attempts += 1
+        result = _check_once(node, session, worker_base, timeout, speed_bytes)
+        if result.get("rate_limited") and stop_event is not None:
+            stop_event.set()
+            break
+    result["attempts"] = attempts
+    return result
+
+
 def check_all(
     nodes: list[Node],
     session: requests.Session,
@@ -965,10 +1024,11 @@ def check_all(
     """并发检测；返回 (结果列表, 因整体超时未完成的数量)。"""
     results: list[dict[str, Any]] = []
     deadline = time.monotonic() + cfg.deadline_s
+    stop_event = threading.Event()
     with ThreadPoolExecutor(max_workers=cfg.concurrency) as pool:
         futures = {
             pool.submit(
-                check_one, node, session, cfg.worker_base, cfg.check_timeout, cfg.speed_bytes
+                check_one, node, session, cfg.worker_base, cfg.check_timeout, cfg.speed_bytes, cfg.check_retries, 1.5, stop_event
             ): node
             for node in nodes
         }
@@ -1004,12 +1064,16 @@ def check_all(
                 "colo": None,
                 "error": "整体检测超时，未完成",
                 "worker_error": False,
+                "rate_limited": False,
                 "residential": "unknown",
                 "quality": None,
+                "attempts": 0,
             }
         )
         results.append(stub)
         timed_out += 1
+    if stop_event.is_set():
+        log("CLOUDFLARE WORKER", "检测到 HTTP 429 限流，已自动熔断剩余检测以保护免费额度")
     return results, timed_out
 
 

@@ -98,6 +98,10 @@ def prepare_env(monkeypatch, base: str, public_dir, **extra):
     monkeypatch.setenv("CHECK_WORKER", f"{base}/check?sstp=vpn:vpn@")
     monkeypatch.setenv("PUBLIC_DIR", str(public_dir))
     monkeypatch.setenv("OPTIMAL_API", "")
+    # 集成测试必须 hermetic：不拉真实滚动镜像池、不读写仓库 retained.json
+    monkeypatch.setenv("ROLLING_MIRROR_ENABLED", "0")
+    monkeypatch.setenv("QUALITY_ENABLED", "0")  # 不打真实 ip-api，标签后缀才确定
+    monkeypatch.setenv("RETAINED_FILE", str(public_dir) + ".retained.json")
     monkeypatch.setenv("EDGE_HOSTS", "edge.example.com:443")
     monkeypatch.setenv("CHECK_CONCURRENCY", "2")
     monkeypatch.setenv("CHECK_TIMEOUT", "5")
@@ -119,7 +123,7 @@ def test_main_generates_all_artifacts(server, monkeypatch, tmp_path):
     vpngate.main()
 
     data = json.loads((tmp_path / "public" / "data.json").read_text(encoding="utf-8"))
-    assert data["schema_version"] == 1
+    assert data["schema_version"] == 2
     assert data["stats"]["raw_nodes"] == 2
     assert data["stats"]["sstp_nodes"] == 1
     assert data["stats"]["success"] == 1
