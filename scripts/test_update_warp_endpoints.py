@@ -285,5 +285,143 @@ class CliTest(unittest.TestCase):
                 self.assertEqual(json.load(fh), bad)
 
 
+class EmitPublicTest(unittest.TestCase):
+    """Stateless deterministic generation for the scheduled pipeline."""
+
+    def base(self, version=1):
+        return make_table(u.initial_endpoints(), version=version)
+
+    def keys(self, table):
+        return {u.entry_key(e) for e in table["endpoints"]}
+
+    def test_deterministic_same_epoch(self):
+        table_a, summary_a = u.build_public_table(self.base(), DAY)
+        table_b, _ = u.build_public_table(self.base(), DAY)
+        self.assertEqual(table_a, table_b)
+        # The other day of the same 2-day epoch yields the same table,
+        # so a 6-hourly pipeline regenerates byte-identical content.
+        start = u.epoch_start(u.epoch_index(DAY))
+        table_c, _ = u.build_public_table(
+            self.base(), start + timedelta(days=1))
+        self.assertEqual(table_a, table_c)
+        self.assertEqual(u.validate_table(table_a), [])
+        self.assertEqual(summary_a["epoch"], u.epoch_index(DAY))
+
+    def test_base_retained_verbatim_and_first(self):
+        base = self.base()
+        table, summary = u.build_public_table(base, DAY)
+        self.assertEqual(table["endpoints"][:len(base["endpoints"])],
+                         base["endpoints"])
+        self.assertEqual(summary["base_size"], len(base["endpoints"]))
+        self.assertLessEqual(len(table["endpoints"]), 256)
+        self.assertLessEqual(summary["rotation_size"],
+                             u.EPOCH_ADD * u.WINDOW_EPOCHS)
+        for size in summary["cohort_sizes"]:
+            self.assertLessEqual(size, u.MAX_ADD_PER_RUN)
+
+    def test_version_and_updated_at_follow_epoch(self):
+        base = self.base(version=7)
+        table, summary = u.build_public_table(base, DAY)
+        index = u.epoch_index(DAY)
+        self.assertEqual(table["version"], 7 + index)
+        self.assertEqual(
+            table["updated_at"],
+            u.epoch_start(index).isoformat() + "T00:00:00Z")
+        later, _ = u.build_public_table(
+            base, DAY + timedelta(days=u.EPOCH_DAYS))
+        self.assertEqual(later["version"], table["version"] + 1)
+        self.assertGreater(later["updated_at"], table["updated_at"])
+
+    def test_epoch_advance_adds_and_window_evicts(self):
+        base = self.base()
+        base_keys = self.keys(base)
+        table_now, _ = u.build_public_table(base, DAY)
+        next_day = DAY + timedelta(days=u.EPOCH_DAYS)
+        table_next, _ = u.build_public_table(base, next_day)
+        added = self.keys(table_next) - self.keys(table_now)
+        removed = self.keys(table_now) - self.keys(table_next)
+        # One cohort in, the oldest cohort out; base never churns and
+        # the change ratio stays bounded.
+        self.assertTrue(added)
+        self.assertLessEqual(len(added), u.EPOCH_ADD)
+        self.assertLessEqual(len(removed), u.EPOCH_ADD)
+        self.assertFalse(removed & base_keys)
+        self.assertLessEqual(
+            (len(added) + len(removed)) / len(table_now["endpoints"]),
+            u.MAX_CHANGE_RATIO)
+        # After a full window of epochs, none of today's rotation
+        # cohorts remain (entries may only persist via the base).
+        far_day = DAY + timedelta(
+            days=u.EPOCH_DAYS * u.WINDOW_EPOCHS)
+        table_far, _ = u.build_public_table(base, far_day)
+        rotation_now = self.keys(table_now) - base_keys
+        rotation_far = self.keys(table_far) - base_keys
+        self.assertFalse(rotation_now & rotation_far)
+
+    def test_oversized_base_capped_at_target(self):
+        entries = []
+        for segment in u.SEGMENTS:
+            for host in range(2, 20):
+                entries.append({"ip": f"{segment}.{host}",
+                                "port": 2408, "protocol": "awg"})
+        base = make_table(entries[:280])
+        table, summary = u.build_public_table(base, DAY)
+        self.assertEqual(len(table["endpoints"]), 280)
+        self.assertEqual(summary["rotation_size"], 0)
+        self.assertEqual(u.validate_table(table), [])
+
+    def test_invalid_base_raises_and_writes_nothing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base_path = os.path.join(tmp, "warp-endpoints.json")
+            out_path = os.path.join(tmp, "public",
+                                    "warp-endpoints.json")
+            bad = make_table([{"ip": "162.159.198.1", "port": 2408,
+                               "protocol": "awg"}])
+            with open(base_path, "w") as fh:
+                json.dump(bad, fh)
+            with self.assertRaises(ValueError):
+                u.emit_public_table(base_path, out_path, DAY)
+            self.assertFalse(os.path.exists(out_path))
+            # A pre-existing good output is left untouched on failure.
+            os.makedirs(os.path.dirname(out_path))
+            with open(out_path, "w") as fh:
+                fh.write("previous good table")
+            with self.assertRaises(ValueError):
+                u.emit_public_table(base_path, out_path, DAY)
+            with open(out_path) as fh:
+                self.assertEqual(fh.read(), "previous good table")
+
+    def test_emit_public_file_and_cli(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base_path = os.path.join(tmp, "warp-endpoints.json")
+            with open(base_path, "w") as fh:
+                json.dump(self.base(), fh)
+            out_path = os.path.join(tmp, "public",
+                                    "warp-endpoints.json")
+            summary = u.emit_public_table(base_path, out_path, DAY)
+            with open(out_path, "rb") as fh:
+                first = fh.read()
+            table = json.loads(first)
+            self.assertEqual(u.validate_table(table), [])
+            self.assertEqual(len(table["endpoints"]), summary["size"])
+            # Rerun in the same epoch: byte-identical.
+            u.emit_public_table(base_path, out_path, DAY)
+            with open(out_path, "rb") as fh:
+                self.assertEqual(fh.read(), first)
+            # CLI form used by hand / debugging.
+            cli_out = os.path.join(tmp, "cli.json")
+            script = os.path.join(
+                os.path.dirname(os.path.abspath(__file__)),
+                "update_warp_endpoints.py")
+            result = subprocess.run(
+                [sys.executable, script, "--table", base_path,
+                 "--date", DAY.isoformat(),
+                 "--emit-public", cli_out],
+                capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            with open(cli_out, "rb") as fh:
+                self.assertEqual(fh.read(), first)
+
+
 if __name__ == "__main__":
     unittest.main()

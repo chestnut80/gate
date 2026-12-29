@@ -1393,7 +1393,47 @@ def write_outputs(
     atomic_write_text(html_path, html)
     nodes_text = build_nodes_text(data, edge_hosts, cfg)
     atomic_write_text(nodes_path, nodes_text)
+    write_warp_endpoints(cfg.public_dir)
     return data_path, html_path, nodes_path, nodes_text
+
+
+def write_warp_endpoints(public_dir: str) -> None:
+    """生成 public/warp-endpoints.json（WarpOS 端点表，定时生效）。
+
+    无状态确定性生成：以仓库根 warp-endpoints.json 为 base，按隔日
+    epoch 种子轮换（scripts/update_warp_endpoints.py 的
+    emit_public_table），纯本地计算、不探测不发包。挂在既有 6 小时
+    定时流水线内随 Pages 一起发布，内容隔日才变化。任何失败只记
+    警告，绝不阻断 data.json/index.html/nodes.txt 与 Pages 部署；
+    仓库根静态表保留作 jsDelivr/raw 兜底。
+    """
+    try:
+        import importlib.util
+
+        script = os.path.join(
+            REPO_DIR, "scripts", "update_warp_endpoints.py"
+        )
+        spec = importlib.util.spec_from_file_location(
+            "update_warp_endpoints", script
+        )
+        if spec is None or spec.loader is None:
+            raise RuntimeError(f"无法加载 {script}")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        summary = module.emit_public_table(
+            os.path.join(REPO_DIR, "warp-endpoints.json"),
+            os.path.join(public_dir, "warp-endpoints.json"),
+            datetime.now(timezone.utc).date(),
+        )
+        log(
+            "WARP ENDPOINTS",
+            f"生成 public/warp-endpoints.json：version "
+            f"{summary['version']}，共 {summary['size']} 条"
+            f"（base {summary['base_size']} + 轮换 "
+            f"{summary['rotation_size']}，epoch {summary['epoch']}）",
+        )
+    except Exception as exc:  # noqa: BLE001 - 端点表失败不阻断发布
+        log("WARP ENDPOINTS", f"[警告] 端点表生成失败（不阻断发布）: {exc}")
 
 
 def write_step_summary(data: dict[str, Any], nodes_count: int, cfg: Config) -> None:

@@ -36,6 +36,20 @@ Safety rails: whole-table validation before any write (invalid input or
 output -> exit non-zero, nothing written); per-run additions capped and
 total change ratio capped; version only increases, and only when the
 endpoint set actually changes (idempotent: no change -> no write).
+
+Stateless public mode (--emit-public / emit_public_table): derives the
+published table purely from the committed base table plus the date, so
+the existing scheduled pipeline can regenerate it every run with no
+state file, no probing and no network. Time is cut into 2-day epochs;
+each epoch contributes a date-seeded cohort of at most EPOCH_ADD fresh
+entries and only the most recent WINDOW_EPOCHS cohorts are kept (a
+sliding window: old cohorts fall out as epochs advance). Base entries
+(manual / curated) are always retained verbatim and first. version is
+base version + epoch index (monotonic in time), updated_at is the epoch
+start date. Same base + same epoch -> byte-identical output, so running
+it on the pipeline's 6-hour cadence is harmless; content only changes
+when the epoch rolls (every other day). Any validation failure raises
+and writes nothing, leaving the caller to isolate the failure.
 """
 
 from __future__ import annotations
@@ -91,6 +105,17 @@ MAX_ADD_PER_RUN = 32
 MAX_CHANGE_RATIO = 0.25    # (added + removed) / current size per run
 MAX_AGE_DAYS = 45          # auto entries older than this are evicted
 PROBE_MISS_LIMIT = 3       # consecutive misses before probe removal
+
+# Stateless public mode: 2-day epochs, one bounded cohort per epoch,
+# sliding window of recent cohorts on top of the retained base table.
+# Worst case size = len(base) + EPOCH_ADD * WINDOW_EPOCHS, additionally
+# hard-capped at TARGET_SIZE; per-epoch churn is at most one cohort in
+# plus one cohort out (<= 2 * EPOCH_ADD entries, well under
+# MAX_CHANGE_RATIO of a full table).
+EPOCH_ORIGIN = date(2026, 1, 1)
+EPOCH_DAYS = 2
+EPOCH_ADD = 16
+WINDOW_EPOCHS = 4
 
 
 def entry_key(entry):
@@ -341,6 +366,93 @@ def rotate(table, state, run_date, probe_results=None,
     return new_table, state, summary
 
 
+def epoch_index(day):
+    """2-day epoch number for a date (negative before the origin)."""
+    return (day - EPOCH_ORIGIN).days // EPOCH_DAYS
+
+
+def epoch_start(index):
+    """First date of an epoch."""
+    return EPOCH_ORIGIN + timedelta(days=index * EPOCH_DAYS)
+
+
+def epoch_cohort(base_keys, index, taken):
+    """One epoch's fresh entries: date-seeded, bounded, deduped.
+
+    Candidates come from candidate_pool seeded by the epoch start date,
+    skipping anything already in the base table or already taken by a
+    newer cohort in the window.
+    """
+    cohort = []
+    for entry in candidate_pool(epoch_start(index), EPOCH_ADD * 8):
+        if len(cohort) >= EPOCH_ADD:
+            break
+        key = entry_key(entry)
+        if key not in base_keys and key not in taken:
+            taken.add(key)
+            cohort.append(entry)
+    return cohort
+
+
+def build_public_table(base_table, today):
+    """Stateless published table for `today` from the base table.
+
+    Pure function: no I/O, no clock, no network. Raises ValueError if
+    the base table or the derived table fails whole-table validation.
+    Returns (table, summary).
+    """
+    errors = validate_table(base_table)
+    if errors:
+        raise ValueError("base table invalid: " + "; ".join(errors))
+    base_entries = [dict(e) for e in base_table["endpoints"]]
+    base_keys = {entry_key(e) for e in base_entries}
+    index = epoch_index(today)
+    room = max(0, TARGET_SIZE - len(base_entries))
+    taken = set()
+    cohorts = []
+    # Newest cohort first so fresh entries sit ahead of older ones;
+    # cohorts older than the window are simply not generated, which is
+    # what evicts them as epochs advance.
+    for offset in range(WINDOW_EPOCHS):
+        cohorts.append(epoch_cohort(base_keys, index - offset, taken))
+    rotation = [e for cohort in cohorts for e in cohort][:room]
+    table = {
+        "version": base_table["version"] + index,
+        "updated_at": epoch_start(index).isoformat() + "T00:00:00Z",
+        "endpoints": base_entries + rotation,
+    }
+    errors = validate_table(table)
+    if errors:
+        raise ValueError("public table invalid: " + "; ".join(errors))
+    # Rotation never pushes the total past TARGET_SIZE; a base table
+    # already larger than that is emitted as-is (rotation room 0)
+    # rather than failing the publish -- base retention wins.
+    summary = {
+        "epoch": index,
+        "epoch_start": epoch_start(index).isoformat(),
+        "version": table["version"],
+        "base_size": len(base_entries),
+        "rotation_size": len(rotation),
+        "size": len(table["endpoints"]),
+        "cohort_sizes": [len(c) for c in cohorts],
+    }
+    return table, summary
+
+
+def emit_public_table(base_path, out_path, today):
+    """Write the stateless public table; raise (write nothing) on error.
+
+    The caller (scheduled pipeline) isolates failures: a bad base table
+    must never block the rest of the publish.
+    """
+    base_table = _load_json(base_path)
+    table, summary = build_public_table(base_table, today)
+    directory = os.path.dirname(os.path.abspath(out_path))
+    os.makedirs(directory, exist_ok=True)
+    _atomic_write_json(out_path, table)
+    return summary
+
+
 def _atomic_write_json(path, payload):
     directory = os.path.dirname(os.path.abspath(path))
     fd, tmp = tempfile.mkstemp(dir=directory, suffix=".tmp")
@@ -376,12 +488,32 @@ def main(argv=None):
                         help="remove entries with >=3 consecutive probe "
                              "misses (default off; see module docstring)")
     parser.add_argument("--max-add", type=int, default=MAX_ADD_PER_RUN)
+    parser.add_argument("--emit-public", metavar="PATH",
+                        help="stateless mode: derive the published table "
+                             "from --table (base) + --date and write it "
+                             "to PATH; no state file, no probing")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
 
     run_date = (date.fromisoformat(args.date) if args.date
                 else datetime.now(timezone.utc).date())
     now = args.now or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    if args.emit_public:
+        try:
+            if args.dry_run:
+                _, summary = build_public_table(
+                    _load_json(args.table), run_date)
+            else:
+                summary = emit_public_table(args.table, args.emit_public,
+                                            run_date)
+        except (OSError, ValueError) as exc:
+            print(f"emit-public failed, nothing written: {exc}",
+                  file=sys.stderr)
+            return 1
+        print(json.dumps({"emit_public": args.emit_public, **summary},
+                         ensure_ascii=False))
+        return 0
 
     if args.init:
         if os.path.exists(args.table):
