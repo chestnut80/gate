@@ -1,0 +1,1154 @@
+{
+  "awg|162.159.193.207:2408": {
+    "first_seen": "2026-12-29",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|162.159.193.90:2408": {
+    "first_seen": "2026-12-28",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|162.159.193.28:2408": {
+    "first_seen": "2026-12-27",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|162.159.193.158:4500": {
+    "first_seen": "2026-12-26",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|162.159.193.8:500": {
+    "first_seen": "2026-12-25",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|162.159.193.145:1701": {
+    "first_seen": "2026-12-24",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|162.159.193.27:2408": {
+    "first_seen": "2026-12-23",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|162.159.193.240:2408": {
+    "first_seen": "2026-12-22",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|162.159.193.147:2408": {
+    "first_seen": "2026-12-21",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|162.159.193.248:4500": {
+    "first_seen": "2026-12-20",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|162.159.193.77:500": {
+    "first_seen": "2026-12-19",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|162.159.193.36:1701": {
+    "first_seen": "2026-12-18",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|162.159.193.42:2408": {
+    "first_seen": "2026-12-17",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|162.159.193.44:2408": {
+    "first_seen": "2026-12-16",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|162.159.193.104:2408": {
+    "first_seen": "2026-12-15",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|162.159.193.29:4500": {
+    "first_seen": "2026-12-14",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|162.159.193.171:500": {
+    "first_seen": "2026-12-13",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|162.159.193.188:1701": {
+    "first_seen": "2026-12-12",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|162.159.193.253:2408": {
+    "first_seen": "2026-12-11",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|162.159.193.226:2408": {
+    "first_seen": "2026-12-10",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|162.159.193.159:2408": {
+    "first_seen": "2026-12-09",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|162.159.193.111:4500": {
+    "first_seen": "2026-12-08",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|162.159.193.178:500": {
+    "first_seen": "2026-12-07",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|162.159.193.10:1701": {
+    "first_seen": "2026-12-06",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|162.159.204.242:2408": {
+    "first_seen": "2026-12-05",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|162.159.204.9:2408": {
+    "first_seen": "2026-12-04",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|162.159.204.197:2408": {
+    "first_seen": "2026-12-03",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|162.159.204.104:4500": {
+    "first_seen": "2026-12-02",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|162.159.204.127:500": {
+    "first_seen": "2026-12-01",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|162.159.204.199:1701": {
+    "first_seen": "2026-11-30",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|162.159.204.76:2408": {
+    "first_seen": "2026-11-29",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|162.159.204.136:2408": {
+    "first_seen": "2026-11-28",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|162.159.204.124:2408": {
+    "first_seen": "2026-11-27",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|162.159.204.157:4500": {
+    "first_seen": "2026-11-26",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|162.159.204.47:500": {
+    "first_seen": "2026-11-25",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|162.159.204.143:1701": {
+    "first_seen": "2026-11-24",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|162.159.204.228:2408": {
+    "first_seen": "2026-11-23",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|162.159.204.122:2408": {
+    "first_seen": "2026-11-22",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|162.159.204.247:2408": {
+    "first_seen": "2026-11-21",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|162.159.204.217:4500": {
+    "first_seen": "2026-11-20",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|162.159.204.218:500": {
+    "first_seen": "2026-11-19",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|162.159.204.200:1701": {
+    "first_seen": "2026-11-18",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|162.159.204.137:2408": {
+    "first_seen": "2026-11-17",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|162.159.204.119:2408": {
+    "first_seen": "2026-11-16",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|162.159.204.252:2408": {
+    "first_seen": "2026-11-15",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|162.159.204.223:4500": {
+    "first_seen": "2026-12-29",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|162.159.204.94:500": {
+    "first_seen": "2026-12-28",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|162.159.204.106:1701": {
+    "first_seen": "2026-12-27",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.35.211.224:2408": {
+    "first_seen": "2026-12-26",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.35.211.129:2408": {
+    "first_seen": "2026-12-25",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.35.211.244:2408": {
+    "first_seen": "2026-12-24",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.35.211.13:4500": {
+    "first_seen": "2026-12-23",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.35.211.8:500": {
+    "first_seen": "2026-12-22",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.35.211.82:1701": {
+    "first_seen": "2026-12-21",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.35.211.53:2408": {
+    "first_seen": "2026-12-20",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.35.211.35:2408": {
+    "first_seen": "2026-12-19",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.35.211.4:2408": {
+    "first_seen": "2026-12-18",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.35.211.126:4500": {
+    "first_seen": "2026-12-17",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.35.211.100:500": {
+    "first_seen": "2026-12-16",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.35.211.254:1701": {
+    "first_seen": "2026-12-15",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.39.125.250:2408": {
+    "first_seen": "2026-12-14",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.39.125.30:2408": {
+    "first_seen": "2026-12-13",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.39.125.224:2408": {
+    "first_seen": "2026-12-12",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.39.125.13:4500": {
+    "first_seen": "2026-12-11",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.39.125.137:500": {
+    "first_seen": "2026-12-10",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.39.125.64:1701": {
+    "first_seen": "2026-12-09",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.39.125.139:2408": {
+    "first_seen": "2026-12-08",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.39.125.208:2408": {
+    "first_seen": "2026-12-07",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.39.125.115:2408": {
+    "first_seen": "2026-12-06",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.39.125.201:4500": {
+    "first_seen": "2026-12-05",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.39.125.7:500": {
+    "first_seen": "2026-12-04",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.39.125.70:1701": {
+    "first_seen": "2026-12-03",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.39.204.71:2408": {
+    "first_seen": "2026-12-02",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.39.204.184:2408": {
+    "first_seen": "2026-12-01",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.39.204.160:2408": {
+    "first_seen": "2026-11-30",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.39.204.39:4500": {
+    "first_seen": "2026-11-29",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.39.204.223:500": {
+    "first_seen": "2026-11-28",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.39.204.191:1701": {
+    "first_seen": "2026-11-27",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.39.204.36:2408": {
+    "first_seen": "2026-11-26",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.39.204.48:2408": {
+    "first_seen": "2026-11-25",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.39.204.21:2408": {
+    "first_seen": "2026-11-24",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.39.204.50:4500": {
+    "first_seen": "2026-11-23",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.39.204.35:500": {
+    "first_seen": "2026-11-22",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.39.204.107:1701": {
+    "first_seen": "2026-11-21",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.39.214.161:2408": {
+    "first_seen": "2026-11-20",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.39.214.204:2408": {
+    "first_seen": "2026-11-19",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.39.214.30:2408": {
+    "first_seen": "2026-11-18",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.39.214.42:4500": {
+    "first_seen": "2026-11-17",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.39.214.51:500": {
+    "first_seen": "2026-11-16",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.39.214.114:1701": {
+    "first_seen": "2026-11-15",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.39.214.224:2408": {
+    "first_seen": "2026-12-29",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.39.214.70:2408": {
+    "first_seen": "2026-12-28",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.39.214.87:2408": {
+    "first_seen": "2026-12-27",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.39.214.184:4500": {
+    "first_seen": "2026-12-26",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.39.214.183:500": {
+    "first_seen": "2026-12-25",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.39.214.212:1701": {
+    "first_seen": "2026-12-24",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.34.70.109:2408": {
+    "first_seen": "2026-12-23",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.34.70.160:2408": {
+    "first_seen": "2026-12-22",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.34.70.51:2408": {
+    "first_seen": "2026-12-21",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.34.70.248:4500": {
+    "first_seen": "2026-12-20",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.34.70.171:500": {
+    "first_seen": "2026-12-19",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.34.70.54:1701": {
+    "first_seen": "2026-12-18",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.34.70.110:2408": {
+    "first_seen": "2026-12-17",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.34.70.2:2408": {
+    "first_seen": "2026-12-16",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.34.70.69:2408": {
+    "first_seen": "2026-12-15",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.34.70.67:4500": {
+    "first_seen": "2026-12-14",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.34.70.74:500": {
+    "first_seen": "2026-12-13",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.34.70.218:1701": {
+    "first_seen": "2026-12-12",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.34.146.123:2408": {
+    "first_seen": "2026-12-11",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.34.146.209:2408": {
+    "first_seen": "2026-12-10",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.34.146.11:2408": {
+    "first_seen": "2026-12-09",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.34.146.136:4500": {
+    "first_seen": "2026-12-08",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.34.146.251:500": {
+    "first_seen": "2026-12-07",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.34.146.149:1701": {
+    "first_seen": "2026-12-06",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.34.146.44:2408": {
+    "first_seen": "2026-12-05",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.34.146.190:2408": {
+    "first_seen": "2026-12-04",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.34.146.56:2408": {
+    "first_seen": "2026-12-03",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.34.146.203:4500": {
+    "first_seen": "2026-12-02",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.34.146.23:500": {
+    "first_seen": "2026-12-01",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.34.146.138:1701": {
+    "first_seen": "2026-11-30",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.6.112.192:2408": {
+    "first_seen": "2026-11-29",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.6.112.162:2408": {
+    "first_seen": "2026-11-28",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.6.112.151:2408": {
+    "first_seen": "2026-11-27",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.6.112.225:4500": {
+    "first_seen": "2026-11-26",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.6.112.168:500": {
+    "first_seen": "2026-11-25",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.6.112.196:1701": {
+    "first_seen": "2026-11-24",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.6.112.205:2408": {
+    "first_seen": "2026-11-23",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.6.112.139:2408": {
+    "first_seen": "2026-11-22",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.6.112.75:2408": {
+    "first_seen": "2026-11-21",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.6.112.93:4500": {
+    "first_seen": "2026-11-20",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.6.112.215:500": {
+    "first_seen": "2026-11-19",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.6.112.235:1701": {
+    "first_seen": "2026-11-18",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.47.69.13:2408": {
+    "first_seen": "2026-11-17",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.47.69.125:2408": {
+    "first_seen": "2026-11-16",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.47.69.156:2408": {
+    "first_seen": "2026-11-15",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.47.69.91:4500": {
+    "first_seen": "2026-12-29",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.47.69.109:500": {
+    "first_seen": "2026-12-28",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.47.69.15:1701": {
+    "first_seen": "2026-12-27",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.47.69.142:2408": {
+    "first_seen": "2026-12-26",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.47.69.60:2408": {
+    "first_seen": "2026-12-25",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.47.69.197:2408": {
+    "first_seen": "2026-12-24",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.47.69.111:4500": {
+    "first_seen": "2026-12-23",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|8.47.69.11:500": {
+    "first_seen": "2026-12-22",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|8.47.69.249:1701": {
+    "first_seen": "2026-12-21",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|162.159.192.163:2408": {
+    "first_seen": "2026-12-20",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|162.159.192.46:2408": {
+    "first_seen": "2026-12-19",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|162.159.192.210:2408": {
+    "first_seen": "2026-12-18",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|162.159.192.154:4500": {
+    "first_seen": "2026-12-17",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|162.159.192.42:500": {
+    "first_seen": "2026-12-16",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|162.159.192.193:1701": {
+    "first_seen": "2026-12-15",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|162.159.192.217:2408": {
+    "first_seen": "2026-12-14",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|162.159.192.40:2408": {
+    "first_seen": "2026-12-13",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|162.159.195.94:2408": {
+    "first_seen": "2026-12-12",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|162.159.195.252:2408": {
+    "first_seen": "2026-12-11",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|162.159.195.216:2408": {
+    "first_seen": "2026-12-10",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|162.159.195.151:4500": {
+    "first_seen": "2026-12-09",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|162.159.195.92:500": {
+    "first_seen": "2026-12-08",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|162.159.195.18:1701": {
+    "first_seen": "2026-12-07",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|162.159.195.35:2408": {
+    "first_seen": "2026-12-06",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|162.159.195.67:2408": {
+    "first_seen": "2026-12-05",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|188.114.96.7:2408": {
+    "first_seen": "2026-12-04",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|188.114.96.57:2408": {
+    "first_seen": "2026-12-03",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|188.114.96.225:2408": {
+    "first_seen": "2026-12-02",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|188.114.96.114:4500": {
+    "first_seen": "2026-12-01",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|188.114.96.60:500": {
+    "first_seen": "2026-11-30",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|188.114.96.82:1701": {
+    "first_seen": "2026-11-29",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|188.114.96.64:2408": {
+    "first_seen": "2026-11-28",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|188.114.96.122:2408": {
+    "first_seen": "2026-11-27",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|188.114.97.30:2408": {
+    "first_seen": "2026-11-26",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|188.114.97.14:2408": {
+    "first_seen": "2026-11-25",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|188.114.97.17:2408": {
+    "first_seen": "2026-11-24",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|188.114.97.68:4500": {
+    "first_seen": "2026-11-23",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|188.114.97.175:500": {
+    "first_seen": "2026-11-22",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|188.114.97.46:1701": {
+    "first_seen": "2026-11-21",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|188.114.97.12:2408": {
+    "first_seen": "2026-11-20",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|188.114.97.138:2408": {
+    "first_seen": "2026-11-19",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|188.114.98.169:2408": {
+    "first_seen": "2026-11-18",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|188.114.98.134:2408": {
+    "first_seen": "2026-11-17",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|188.114.98.172:2408": {
+    "first_seen": "2026-11-16",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|188.114.98.132:4500": {
+    "first_seen": "2026-11-15",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|188.114.98.111:500": {
+    "first_seen": "2026-12-29",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|188.114.98.74:1701": {
+    "first_seen": "2026-12-28",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|188.114.98.238:2408": {
+    "first_seen": "2026-12-27",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|188.114.98.136:2408": {
+    "first_seen": "2026-12-26",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|188.114.99.49:2408": {
+    "first_seen": "2026-12-25",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|188.114.99.238:2408": {
+    "first_seen": "2026-12-24",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|188.114.99.248:2408": {
+    "first_seen": "2026-12-23",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|188.114.99.63:4500": {
+    "first_seen": "2026-12-22",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|188.114.99.94:500": {
+    "first_seen": "2026-12-21",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|188.114.99.192:1701": {
+    "first_seen": "2026-12-20",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "awg|188.114.99.117:2408": {
+    "first_seen": "2026-12-19",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  },
+  "wg|188.114.99.62:2408": {
+    "first_seen": "2026-12-18",
+    "last_seen": "2026-12-29",
+    "source": "auto",
+    "miss_streak": 0
+  }
+}
